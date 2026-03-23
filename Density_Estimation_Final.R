@@ -113,7 +113,7 @@ UpdateAssignmentsShared <- function(X, z, K, mu_mat, Sigma, alpha,
   const_term<-list()
   Sigma_prop_chol<-list()
   
-    # Pre-compute proposal covariance for new centers (Line 13)
+    # Pre-compute proposal covariance for new centers 
     # mu_new ~ N(mu0, Sigma + tau0_sq * I)
     Sigma_prop <- Sigma + tau0_sq * diag(d)
   
@@ -145,7 +145,7 @@ UpdateAssignmentsShared <- function(X, z, K, mu_mat, Sigma, alpha,
 
  
   
-  # Main loop: iterate over observations (Line 1)
+  # Main loop: iterate over observations 
   for (i in 1:n) {
     
     index<-1:d
@@ -153,49 +153,50 @@ UpdateAssignmentsShared <- function(X, z, K, mu_mat, Sigma, alpha,
     pattern<-M[i,]
     key <- paste(pattern, collapse = "")
     
-    # Line 2: Remove observation i
+    # Remove observation i
     z[i] <- NA_integer_
     
-    # Line 3: Count cluster sizes excluding i
+    # Count cluster sizes excluding i
     n_k <- tabulate(z[!is.na(z)], nbins = K)
     
-    # Lines 4-11: Compute log-probabilities for existing clusters
+    # Compute log-probabilities for existing clusters
     log_prob <- rep(-Inf, K + 1)
     
     for (k in 1:K) {
       if (n_k[k] > 0) {
-        # Line 7: log n_k + log N(x_i | mu_k, Sigma)
+        # log n_k + log N(x_i | mu_k, Sigma)
         diff <- X[i, observedindex, drop=F] - mu_mat[k,observedindex, drop=F ]
+        # Can actually calculate the determinant more efficiently through the Cholesky decomposition, see https://math.stackexchange.com/questions/3158303/using-cholesky-decomposition-to-compute-covariance-matrix-determinant
         quad_form <- sum(backsolve(Sigma_chol[[key]], t(diff), transpose = TRUE)^2)
         log_prob[k] <- log(n_k[k]) + const_term[[key]] - 
           0.5 * (log_det_Sigma[[key]] + quad_form)
       }
-      # else log_prob[k] stays -Inf (Line 9)
+      # else log_prob[k] stays -Inf 
     }
     
-    # Lines 12-14: New cluster probability
-    # Line 13: Sample mu_new ~ N(mu0, Sigma + tau0_sq * I)
+    # New cluster probability
+    # Sample mu_new ~ N(mu0, Sigma + tau0_sq * I)
     mu_new <- drop(Rfast::rmvnorm(1, mu0, Sigma_prop))
     
-    # Line 14: log alpha + log N(x_i^{(M_i)} | mu_new, Sigma)
+    # log alpha + log N(x_i^{(M_i)} | mu_new, Sigma)
     diff_new <- X[i, observedindex, drop=F ] - mu_new[observedindex]
     quad_form_new <- sum(backsolve(Sigma_chol[[key]], t(diff_new), transpose = TRUE)^2)
     log_prob[K + 1] <- log(alpha) + const_term[[key]] - 
       0.5 * (log_det_Sigma[[key]] + quad_form_new)
     
-    # Line 15: p <- softmax(l_1, ..., l_{K+1})
+    # p <- softmax(l_1, ..., l_{K+1})
     log_prob <- log_prob - max(log_prob)  # Numerical stability
     prob <- exp(log_prob)
     prob <- prob / sum(prob)
     
-    # Line 16: Sample z_i ~ Categorical(p)
+    # Sample z_i ~ Categorical(p)
     z_new <- sample.int(K + 1, 1, prob = prob)
     
-    # Lines 17-20: Create new cluster if needed
+    # Create new cluster if needed
     if (z_new == K + 1) {
-      # Line 18: K <- K + 1
+      # K <- K + 1
       K <- K + 1
-      # Line 19: mu_K <- mu_new
+      # mu_K <- mu_new
       mu_mat <- rbind(mu_mat, mu_new)
       z[i] <- K
     } else {
@@ -248,7 +249,6 @@ UpdateSharedSigma<-function(X,z,K,mu_mat, nu0, Psi0, Sigma_init){
 
 # ============================================================
 # Algorithm 1: DP Gaussian Mixture with Shared Covariance
-# (Only initialization + UpdateAssignmentsShared for now)
 # ============================================================
 
 dp_gmm_shared_Sigma <- function(X,
@@ -288,20 +288,20 @@ dp_gmm_shared_Sigma <- function(X,
 
   
   # ----------------------------------------
-  # Lines 2-4: Initialize
+  # Initialize
   # ----------------------------------------
   
   # Initialize cluster assignments randomly
   z <- sample(1:5, n, replace = TRUE)
   K <- max(z)  # number of active clusters
   
-  # Line 3: Sample mu_k ~ N(mu0, tau0_sq * I) for k = 1, ..., K
+  # Sample mu_k ~ N(mu0, tau0_sq * I) for k = 1, ..., K
   mu_mat <- matrix(0, K, d)
   for (k in 1:K) {
     mu_mat[k, ] <- drop(Rfast::rmvnorm(1, mu=mu0, tau0_sq * diag(d)))
   }
   
-  # Line 4: Sample Sigma ~ W^{-1}(Psi0, nu0)  -- single shared Sigma
+  # Sample Sigma ~ W^{-1}(Psi0, nu0)  -- single shared Sigma
   Sigma <- MCMCpack::riwish(nu0, Psi0)
   
   # ----------------------------------------
@@ -323,19 +323,19 @@ dp_gmm_shared_Sigma <- function(X,
   save_idx <- 1
   
   # ----------------------------------------
-  # Line 5: Main MCMC loop
+  # Main MCMC loop
   # ----------------------------------------
   
   for (iter in 1:niter) {
     
-    # Line 6: UpdateAssignmentsShared (Algorithm 2)
+    # UpdateAssignmentsShared (Algorithm 2)
     result <- UpdateAssignmentsShared(X, z, K, mu_mat, Sigma, alpha,
                                       mu0, tau0_sq)
     z      <- result$z
     K      <- result$K
     mu_mat <- result$mu_mat
     
-    # Line 7: Remove empty clusters; relabel; update K
+    # Remove empty clusters; relabel; update K
     n_k <- tabulate(z, nbins = K)
     active <- n_k > 0
     
@@ -350,7 +350,7 @@ dp_gmm_shared_Sigma <- function(X,
     Sigma <- UpdateSharedSigma(X,z,K,mu_mat, nu0, Psi0, Sigma_init=Sigma)
     
     # ----------------------------------------
-    # Lines 10-12: Store samples after burn-in
+    # Store samples after burn-in
     # ----------------------------------------
     
     if (iter > nburn && (iter - nburn) %% thin == 0) {
